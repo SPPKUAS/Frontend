@@ -63,7 +63,7 @@ export default function Hero({ start, hasAccount, go }: {
     </div>
     <div aria-hidden="true" className="absolute inset-0 bg-black/10 [background-image:linear-gradient(to_right,rgba(0,0,0,0.5)_0%,transparent_55%),linear-gradient(to_top,rgba(0,0,0,0.5)_0%,transparent_35%),linear-gradient(to_bottom,rgba(0,0,0,0.85)_0%,transparent_45%)]" />
     <motion.div aria-hidden="true" className="absolute inset-0 bg-black" style={{ opacity: shouldReduceMotion ? 0 : overlayOpacity }} />
-    <div className="relative z-10 flex flex-1 flex-col px-[2.1vw] pt-[50px]">
+    <div className="relative z-10 flex flex-1 flex-col px-[2.1vw] pt-[20px]">
       <motion.h1
         aria-label="SISTEM PAKAR"
         className="w-full max-w-none text-left font-display text-[clamp(3rem,6.2vw,8rem)] font-light uppercase leading-[0.9] tracking-[-0.02em] text-[#f8f8f1] [font-synthesis:none] [text-rendering:optimizeLegibility] md:whitespace-nowrap"
@@ -122,19 +122,21 @@ export default function Hero({ start, hasAccount, go }: {
         transition={{ duration: 0.28, delay: 1, ease: [0.16, 1, 0.3, 1] }}
         onClick={scrollToSteps}
       >
-        <span>Gulir untuk menjelajah</span>
-        <motion.svg
-          aria-hidden="true"
-          className="h-5 w-5 shrink-0"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          animate={arrowIsActive ? { y: [0, 4, 0] } : { y: 0 }}
-          transition={arrowIsActive ? { duration: 1.4, delay: 1.48, repeat: Infinity, ease: 'easeInOut' } : undefined}
-        ><path d="M12 4v16m-7-7 7 7 7-7" /></motion.svg>
+      <span className="text-xs">Gulir untuk menjelajah</span>
+      <motion.svg
+        aria-hidden="true"
+        className="h-5 w-5 shrink-0"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        animate={arrowIsActive ? { y: [0, 4, 0] } : { y: 0 }}
+        transition={arrowIsActive ? { duration: 1.4, delay: 1.48, repeat: Infinity, ease: 'easeInOut' } : undefined}
+      >
+        <path d="M12 4v16m-7-7 7 7 7-7" />
+      </motion.svg>
       </motion.button>
     </div>
     </section>

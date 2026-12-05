@@ -17,7 +17,7 @@ type HomePageProps = {
 export default function HomePage({ start, hasAccount, go }: HomePageProps) {
   return <main className="relative [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-4 [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-offset-4">
     <Hero start={start} hasAccount={hasAccount} go={go} />
-    <div className="relative z-10 bg-[#f8f8f1]">
+    <div className="relative z-10 bg-[#dfd7c9]">
       <Overview />
       <Steps />
       <Commodities />
@@ -25,7 +25,6 @@ export default function HomePage({ start, hasAccount, go }: HomePageProps) {
       <Details />
       <Testimonials />
       <ClosingCta start={start} hasAccount={hasAccount} go={go} />
-      <Newsletter />
     </div>
   </main>;
 }
