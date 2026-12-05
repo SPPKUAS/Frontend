@@ -15,3 +15,8 @@ logs/
 
 # Local review artifacts
 .impeccable/
+
+.impeccable/review/
+playwright-report/
+test-results/
+.playwright-mcp/
