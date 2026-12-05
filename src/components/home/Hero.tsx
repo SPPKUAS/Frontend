@@ -61,7 +61,7 @@ export default function Hero({ start, hasAccount, go }: {
           playsInline
           preload="auto"
           aria-hidden="true"
-          className="absolute inset-x-0 -top-[12%] h-[112%] w-full object-cover"
+          className="absolute inset-x-0 -top-[12%] h-[124%] w-full object-cover"
           initial={shouldReduceMotion ? false : { scale: 1.14 }}
           animate={{ scale: 1 }}
           transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
