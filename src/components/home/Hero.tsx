@@ -53,7 +53,7 @@ export default function Hero({ start, hasAccount, go }: {
     <div className="absolute inset-0 overflow-hidden">
       <motion.div className="absolute inset-0" style={shouldReduceMotion ? undefined : { y: photoY, scale: photoScale }}>
         <motion.video
-          src="/bg-clean.mp4"
+          src="/hero.mp4"          
           poster="/hero-pesisir.avif"
           autoPlay={!shouldReduceMotion}
           muted
