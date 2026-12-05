@@ -111,7 +111,7 @@ export default function App() {
   const steps = ['Identitas Lahan', 'Kondisi Fisik', 'Pengelolaan', 'Data Laboratorium', 'Tinjau & Diagnosa'];
   const navItems: [string, Page][] = account ? [['Dasbor', 'dashboard'], ['Riwayat Konsultasi', 'history'], ...(account.admin ? [['Admin', 'admin'] as [string, Page]] : [])] : [['Beranda', 'home']];
 
-  return <div className={cx('min-h-screen overflow-x-clip font-sans [--header-height:56px] lg:[--header-height:64px]', page !== 'home' ? 'bg-[#dfd7c9] text-[#303030] selection:bg-[#c1bbaf]' : 'bg-[#f8f8f1] text-[#243e30] selection:bg-[#d8e2cc]')}>    <header className="sticky top-0 z-50 w-full bg-[#dfd7c9]">
+  return <div className={cx('min-h-screen overflow-x-clip font-sans [--header-height:56px] lg:[--header-height:64px]', page !== 'home' ? 'bg-[#dfd7c9] text-[#303030] selection:bg-[#c1bbaf]' : 'bg-[#f8f8f1] text-[#243e30] selection:bg-[#d8e2cc]')}>    <header className="sticky top-0 z-50 w-full bg-[#ebe5d8]">
       <div className="flex h-[56px] w-full items-stretch lg:grid lg:h-[64px] lg:grid-cols-[17fr_16fr_36fr_15.5fr_15.5fr]">
         <button onClick={() => go('home')} className="flex min-w-0 flex-1 items-center gap-2 border-r border-b border-[#d1d8ca] px-3 text-left focus-visible:outline-2 focus-visible:outline-offset-[-4px] lg:w-auto lg:flex-none lg:gap-2 lg:px-[1.2vw]" aria-label="SPPK Lahan Pesisir — Beranda"><Icon name="leaf" className="h-5 w-5 shrink-0 text-[#234e3c]" /><span className="truncate font-serif text-xl leading-none">Lahan Pesisir</span></button>
         <div className="hidden min-w-0 flex-col justify-center border-r border-b border-[#d1d8ca] px-[1.2vw] font-serif text-xs leading-4 text-[#5d7058] lg:flex"><span>Sistem pakar</span><span>Kesesuaian lahan pesisir</span></div>

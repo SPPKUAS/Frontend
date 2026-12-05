@@ -18,8 +18,6 @@ export default function Hero({ start, hasAccount, go }: {
     offset: ['start start', 'end start'],
   });
   const smoothProgress = useSpring(scrollYProgress, { stiffness: 120, damping: 30, bounce: 0 });
-  const photoY = useTransform(smoothProgress, [0, 1], ['0%', isCompact ? '9%' : '18%']);
-  const photoScale = useTransform(smoothProgress, [0, 1], [1, isCompact ? 1.03 : 1.06]);
   const overlayOpacity = useTransform(smoothProgress, [0, 1], [0, 0.45]);
   const headingY = useTransform(smoothProgress, [0, 1], ['0%', isCompact ? '-6%' : '-12%']);
   const headingOpacity = useTransform(smoothProgress, [0, 0.6, 1], [1, 1, 0]);
@@ -50,23 +48,18 @@ export default function Hero({ start, hasAccount, go }: {
   return <>
     <div ref={heroRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[calc(100svh_-_var(--header-height))]" />
     <section className={`${shouldReduceMotion ? 'relative' : 'sticky top-[var(--header-height)]'} z-0 isolate flex h-[calc(100svh_-_var(--header-height))] w-full flex-col overflow-hidden bg-[#10281f]`}>
-    <div className="absolute inset-0 overflow-hidden">
-      <motion.div className="absolute inset-0" style={shouldReduceMotion ? undefined : { y: photoY, scale: photoScale }}>
-        <motion.video
-          src="/hero.mp4"          
-          poster="/hero-pesisir.avif"
-          autoPlay={!shouldReduceMotion}
-          muted
-          loop
-          playsInline
-          preload="auto"
-          aria-hidden="true"
-          className="absolute inset-x-0 -top-[12%] h-[124%] w-full object-cover"
-          initial={shouldReduceMotion ? false : { scale: 1.14 }}
-          animate={{ scale: 1 }}
-          transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
-        />
-      </motion.div>
+      <div className="absolute inset-0 overflow-hidden bg-[#10281f]">
+      <video
+        src="/hero.mp4"
+        poster="/hero-pesisir.avif"
+        autoPlay={!shouldReduceMotion}
+        muted
+        loop
+        playsInline
+        preload="auto"
+        aria-hidden="true"
+        className="absolute inset-0 h-full w-full object-cover"
+      />
     </div>
     <div aria-hidden="true" className="absolute inset-0 bg-black/10 [background-image:linear-gradient(to_right,rgba(0,0,0,0.5)_0%,transparent_55%),linear-gradient(to_top,rgba(0,0,0,0.5)_0%,transparent_35%),linear-gradient(to_bottom,rgba(0,0,0,0.85)_0%,transparent_45%)]" />
     <motion.div aria-hidden="true" className="absolute inset-0 bg-black" style={{ opacity: shouldReduceMotion ? 0 : overlayOpacity }} />
