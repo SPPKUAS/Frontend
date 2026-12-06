@@ -18,6 +18,8 @@ export default function Hero({ start, hasAccount, go }: {
     offset: ['start start', 'end start'],
   });
   const smoothProgress = useSpring(scrollYProgress, { stiffness: 120, damping: 30, bounce: 0 });
+  const photoSpring = useSpring(scrollYProgress, { stiffness: 100, damping: 30, mass: 0.5, restDelta: 0.0005 });
+  const photoY = useTransform(photoSpring, (v) => `${Math.round(v * (isCompact ? 55 : 100))}px`);  
   const overlayOpacity = useTransform(smoothProgress, [0, 1], [0, 0.45]);
   const headingY = useTransform(smoothProgress, [0, 1], ['0%', isCompact ? '-6%' : '-12%']);
   const headingOpacity = useTransform(smoothProgress, [0, 0.6, 1], [1, 1, 0]);
@@ -48,18 +50,20 @@ export default function Hero({ start, hasAccount, go }: {
   return <>
     <div ref={heroRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[calc(100svh_-_var(--header-height))]" />
     <section className={`${shouldReduceMotion ? 'relative' : 'sticky top-[var(--header-height)]'} z-0 isolate flex h-[calc(100svh_-_var(--header-height))] w-full flex-col overflow-hidden bg-[#10281f]`}>
-      <div className="absolute inset-0 overflow-hidden bg-[#10281f]">
-      <video
-        src="/hero.mp4"
-        poster="/hero-pesisir.avif"
-        autoPlay={!shouldReduceMotion}
-        muted
-        loop
-        playsInline
-        preload="auto"
-        aria-hidden="true"
-        className="absolute inset-0 h-full w-full object-cover"
-      />
+    <div className="absolute inset-0 overflow-hidden bg-[#10281f]">
+      <motion.div className="absolute inset-0 transform-gpu" style={shouldReduceMotion ? undefined : { y: photoY }}>
+        <video
+          src="/hero.mp4"
+          poster="/hero-pesisir.avif"
+          autoPlay={!shouldReduceMotion}
+          muted
+          loop
+          playsInline
+          preload="auto"
+          aria-hidden="true"
+          className="absolute inset-x-0 -top-[20%] h-[130%] w-full object-cover"
+        />
+      </motion.div>
     </div>
     <div aria-hidden="true" className="absolute inset-0 bg-black/10 [background-image:linear-gradient(to_right,rgba(0,0,0,0.5)_0%,transparent_55%),linear-gradient(to_top,rgba(0,0,0,0.5)_0%,transparent_35%),linear-gradient(to_bottom,rgba(0,0,0,0.85)_0%,transparent_45%)]" />
     <motion.div aria-hidden="true" className="absolute inset-0 bg-black" style={{ opacity: shouldReduceMotion ? 0 : overlayOpacity }} />

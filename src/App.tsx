@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion, useScroll, useSpring } from 'motion/react';
+import Banner from './components/home/Banner';
 import Footer from './components/home/Footer';
 import HomePage from './components/home/HomePage';
 import { cx, Icon } from './lib/ui';
+import api from './api/axios';
 
 type Page = 'home' | 'register' | 'login' | 'dashboard' | 'form' | 'result' | 'history' | 'profile' | 'admin' | '401' | '404' | 'network';
 type Land = { id: string; name: string; location: string; area: string; distance: string; texture: string; water: string; depth: string; terrain: string; wind: string; amendments: string[]; conservation: string[]; lab: boolean; ph: string; salinity: string; unit: string; ktk: string; sodium: string; nitrogen: string; phosphorus: string; potassium: string; nutrientUnit: string; calcium: string; magnesium: string; date: string };
@@ -14,6 +17,10 @@ const samples: Land[] = [
   { ...blank, id: 'demo-2', name: 'Lahan Pasir Mendit', location: 'Kulon Progo, DI Yogyakarta', area: '2.2', distance: '800', water: 'Irigasi aktif', conservation: ['Bedengan', 'Pemecah angin'], date: '2026-06-12' },
   { ...blank, id: 'demo-3', name: 'Sawah Pantai Baru', location: 'Bantul, DI Yogyakarta', area: '0.8', distance: '150', texture: 'Pasir kasar', date: '2026-06-10' },
 ];
+// Kelas tombol aksi utama dipakai di banyak komponen (termasuk <Empty>),
+// jadi dideklarasikan di module scope, bukan di dalam komponen.
+const formAction = 'inline-flex h-[clamp(52px,7.2svh,68px)] min-h-[52px] w-full items-center justify-center rounded-none px-5 text-base font-medium transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#234e3c] disabled:cursor-wait disabled:opacity-60';
+const formPrimaryAction = `${formAction} border border-transparent bg-[#234e3c] text-[#f8f8f1] hover:bg-[#173c2c] disabled:hover:bg-[#234e3c]`;
 function stored<T,>(key: string, fallback: T): T { try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; } }
 function save(key: string, value: unknown) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Session state remains available. */ } }
 function diagnose(l: Land) {
@@ -25,8 +32,7 @@ function diagnose(l: Land) {
     ...(l.texture === 'Pasir kasar' ? [{ name: 'Daya simpan tanah', value: l.texture, severity: 'MODERATE', note: 'Tanah cepat kehilangan air dan unsur hara.' }] : []),
   ] };
 }
-function Badge({ level }: { level: number }) { return <span className="inline-flex items-center gap-2 rounded-full border border-current/15 bg-white px-3 py-1.5 text-xs font-semibold" style={{ color: level === 4 ? '#4b6637' : colors[level - 1] }}><span className="h-1.5 w-1.5 rounded-full" style={{ background: colors[level - 1] }} />{levels[level - 1]}</span>; }
-function Field({ label, children, help, changed = false, required = false, form = false }: { label: string; children: React.ReactElement; help?: string; changed?: boolean; required?: boolean; form?: boolean }) {
+function Badge({ level }: { level: number }) { return <span className="inline-flex items-center gap-2 rounded-[2px] border border-[#c1bbaf] bg-[#c5beb2] px-3 py-1.5 text-[15px] font-medium leading-5 text-[#303030]"><span className="h-2.5 w-2.5" style={{ background: colors[level - 1] }} aria-hidden="true" />{levels[level - 1]}</span>; }function Field({ label, children, help, changed = false, required = false, form = false }: { label: string; children: React.ReactElement; help?: string; changed?: boolean; required?: boolean; form?: boolean }) {
   return <label className={cx('block', form ? 'min-w-0 text-[#303030]' : 'space-y-2 rounded-xl text-sm font-medium text-[#344637]', !form && changed && 'bg-[#eff4e7] p-3 ring-1 ring-[#94ad75]')}><span className={form ? 'mb-2 block text-[clamp(14px,1.8svh,17px)] font-normal leading-5 text-[#303030] lg:h-5 lg:truncate lg:whitespace-nowrap' : undefined}>{label}{required && <span className="ml-1" aria-hidden="true">*</span>}{!form && changed && <span className="ml-2 text-xs text-[#4a6f3b]">Diubah</span>}</span>{children}{help && <span className={form ? 'mt-1 block truncate text-xs font-normal leading-4 text-[#4f4d49]' : 'block text-xs font-normal leading-5 text-[#65705f]'}>{help}</span>}</label>;
 }
 function Modal({ close, confirm, name }: { close: () => void; confirm: () => void; name: string }) {
@@ -83,8 +89,6 @@ export default function App() {
   const change = (key: keyof Land, value: unknown) => setDraft(d => ({ ...d, [key]: value }));
   const formControl = 'h-[clamp(52px,8.2svh,84px)] min-h-[52px] min-w-0 w-full rounded-[2px] border-0 bg-[#c5beb2] px-5 text-[clamp(15px,1.9svh,18px)] leading-tight text-[#303030] placeholder:text-[#4f4d49] outline-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#234e3c] motion-reduce:transition-none';
   const formChangedControl = 'border-l-2 border-l-[#234e3c]';
-  const formAction = 'inline-flex h-[clamp(52px,7.2svh,68px)] min-h-[52px] w-full items-center justify-center rounded-none px-5 text-base font-medium transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#234e3c] disabled:cursor-wait disabled:opacity-60';
-  const formPrimaryAction = `${formAction} border border-transparent bg-[#234e3c] text-[#f8f8f1] hover:bg-[#173c2c] disabled:hover:bg-[#234e3c]`;
   const formSecondaryAction = `${formAction} border border-dashed border-[#234e3c] bg-transparent text-[#234e3c] hover:bg-[#c5beb2]`;
   const formChipBase = 'inline-flex min-h-[clamp(44px,5.4svh,52px)] items-center justify-center gap-2.5 rounded-[2px] border px-3 py-2 text-[15px] transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#234e3c]';
   const pageShell = 'mx-auto w-full max-w-[1480px] px-6 pb-[clamp(48px,9svh,112px)] pt-[clamp(28px,6svh,72px)] lg:px-[2.4vw]';
@@ -153,43 +157,29 @@ export default function App() {
         </div>
       </section>}
 
-      {page === 'dashboard' && <div className={pageShell}>
-        <header className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0">
-            <h1 className={pageTitle}>Selamat datang,<br />{account?.name.split(' ')[0]}</h1>
-            <p className="mt-5 text-[clamp(15px,1.9svh,18px)] leading-6 text-[#303030]">Keputusan baik berawal dari mengenali lahan Anda.</p>
-          </div>
-          <button className={cx(formPrimaryAction, 'lg:w-auto lg:min-w-64')} onClick={() => start()}>Konsultasi Baru</button>
+           {page === 'dashboard' && <div className={pageShell}><div className="max-w-[1100px]">
+        <header>
+          <h1 className="font-display text-[clamp(2.25rem,min(4.6vw,8.5svh),4.5rem)] font-light uppercase leading-[1.05] tracking-[-0.02em] text-[#303030]">Halo, {account?.name.split(' ')[0]}</h1>
+          <p className="mt-3 text-[clamp(17px,2.2svh,20px)] leading-7 text-[#303030]">Mau memeriksa lahan hari ini? Kami bantu menilai tanaman yang cocok.</p>
         </header>
 
-        <section aria-label="Ringkasan" className="mt-[clamp(28px,6svh,64px)] grid grid-cols-1 border-y border-[#c1bbaf] md:grid-cols-3 md:divide-x md:divide-[#c1bbaf]">
-          <div className="py-7 md:pr-8">
-            <p className="text-[15px] text-[#4f4d49]">Total konsultasi</p>
-            <p className="mt-3 flex items-baseline gap-3 text-[#303030]"><span className="font-display text-[clamp(3.5rem,7vw,6.5rem)] font-light leading-none tracking-[-0.04em]">{lands.length}</span><span className="text-[15px]">lahan dianalisis</span></p>
-          </div>
-          <div className="border-t border-[#c1bbaf] py-7 md:border-t-0 md:px-8">
-            <p className="text-[15px] text-[#4f4d49]">Hasil terakhir</p>
-            {latest ? <><div className="mt-4"><Badge level={latest.level} /></div><p className="mt-4 text-[15px] text-[#303030]">CF {latest.cf}% · {lands[0].name}</p></> : <p className="mt-4 text-[#303030]">Belum ada diagnosa</p>}
-          </div>
-          <div className="border-t border-[#c1bbaf] py-7 md:border-t-0 md:pl-8">
-            <p className="font-display text-[clamp(1.5rem,2.2vw,2.25rem)] font-light leading-[1.05] tracking-[-0.02em] text-[#303030]">Sedikit perbaikan, banyak harapan.</p>
-            <p className="mt-3 text-[15px] leading-6 text-[#303030]">Coba simulasi untuk melihat potensi perubahan kondisi lahan.</p>
-          </div>
+        <section aria-labelledby="periksa-baru" className="mt-8 border-y border-[#c1bbaf] py-8">
+          <h2 id="periksa-baru" className="text-[clamp(20px,2.6svh,26px)] font-medium text-[#303030]">Periksa lahan baru</h2>
+          <p className="mt-2 max-w-xl text-[18px] leading-7 text-[#303030]">Isi data lahan Anda dalam 5 langkah singkat. Anda bisa kembali ke langkah sebelumnya kapan saja.</p>
+          <button className={cx(formPrimaryAction, 'mt-6 md:w-auto md:min-w-80')} onClick={() => start()}>Mulai Periksa Lahan</button>
         </section>
 
-        <section className="mt-[clamp(36px,7svh,84px)]">
+        <section aria-labelledby="hasil-terakhir" className="mt-10">
           <div className="flex items-end justify-between gap-4">
-            <h2 className={sectionTitle}>Konsultasi terbaru</h2>
-            <button className={textAction} onClick={() => go('history')}>Lihat semua<Icon /></button>
+            <h2 id="hasil-terakhir" className="text-[clamp(20px,2.6svh,26px)] font-medium text-[#303030]">Hasil pemeriksaan terakhir</h2>
+            {lands.length > 0 && <button className={textAction} onClick={() => go('history')}>Lihat semua<Icon /></button>}
           </div>
-          {lands.length ? <ul className="mt-6 border-t border-[#c1bbaf]">{lands.slice(0, 3).map((l, i) => <li key={l.id} className="grid grid-cols-1 items-center justify-items-start gap-3 border-b border-[#c1bbaf] py-5 transition-colors duration-150 hover:bg-[#d8d0c2] motion-reduce:transition-none md:grid-cols-[3rem_minmax(0,1fr)_auto_auto] md:gap-6 md:px-3">
-            <span className="hidden font-display text-2xl font-light text-[#4f4d49] md:block" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-            <div className="min-w-0"><h3 className="truncate text-[clamp(17px,2svh,20px)] text-[#303030]">{l.name}</h3><p className="mt-1 text-[15px] text-[#4f4d49]">{l.location} · {l.area} ha</p></div>
-            <Badge level={diagnose(l).level} />
-            <button className={textAction} onClick={() => open(l)}>Lihat hasil<Icon /></button>
-          </li>)}</ul> : <div className="mt-6"><Empty onStart={() => start()} /></div>}
+          {lands.length ? <ul className="mt-5 border-t border-[#c1bbaf]">{lands.slice(0, 3).map(l => <li key={l.id} className="flex flex-col gap-4 border-b border-[#c1bbaf] py-6 md:flex-row md:items-center md:justify-between">
+            <div className="min-w-0"><h3 className="truncate text-[clamp(19px,2.4svh,24px)] text-[#303030]">{l.name}</h3><p className="mt-1 text-[17px] text-[#4f4d49]">{l.location} · {l.area} ha</p></div>
+            <div className="flex flex-wrap items-center gap-4"><Badge level={diagnose(l).level} /><button className={cx(formSecondaryAction, 'md:w-auto md:min-w-40')} onClick={() => open(l)}>Lihat hasil</button></div>
+          </li>)}</ul> : <div className="mt-5"><Empty onStart={() => start()} /></div>}
         </section>
-      </div>}
+      </div></div>}
       {page === 'form' && <section className="grid min-h-[calc(100svh_-_var(--header-height))] grid-cols-1 lg:grid-cols-[minmax(0,47.6fr)_minmax(0,45.7fr)] lg:items-start lg:gap-[2%] lg:px-[2.4vw] lg:py-6 [@media(min-height:760px)]:lg:h-[calc(100svh_-_var(--header-height))]">
         <img src="/hero-pesisir.avif" alt="Hamparan lahan pertanian pesisir dengan laut di kejauhan" className="block h-[200px] w-full object-cover lg:sticky lg:top-[calc(var(--header-height)_+_24px)] lg:self-start lg:h-[calc(100svh_-_var(--header-height)_-_48px)]" />
         <div className="min-w-0 px-6 py-6 md:px-8 lg:px-0">
@@ -303,5 +293,5 @@ export default function App() {
     {toast && <div role="status" className="fixed bottom-6 left-5 right-5 z-[60] mx-auto flex max-w-lg items-center gap-3 bg-[#234e3c] px-5 py-4 text-[15px] leading-6 text-[#f8f8f1]"><Icon name="check" /><span className="flex-1">{toast}</span><button className="flex h-11 w-11 shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f8f8f1]" aria-label="Tutup notifikasi" onClick={() => setToast('')}><Icon name="close" /></button></div>}  </div>;
 }
 function Empty({ onStart, filtered = false }: { onStart: () => void; filtered?: boolean }) {
-  return <div className="rounded-3xl border border-dashed border-[#c6d2b9] bg-[#f1f4e9] px-6 py-14 text-center"><span className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-[#e2ead5]"><Icon name="leaf" className="h-10 w-10" /></span><h2 className="font-serif text-3xl">{filtered ? 'Belum menemukan lahan itu.' : 'Cerita lahan Anda dimulai di sini.'}</h2><p className="mb-6 mt-3 text-sm text-[#65705f]">{filtered ? 'Coba kata kunci lain atau hapus filter pencarian.' : 'Mulai konsultasi pertama dan temukan potensi lahan Anda.'}</p><button className={primary} onClick={onStart}>{filtered ? 'Hapus Filter' : 'Mulai Konsultasi'}<Icon /></button></div>;
+  return <div className="rounded-3xl border border-dashed border-[#c6d2b9] bg-[#f1f4e9] px-6 py-14 text-center"><span className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-[#e2ead5]"><Icon name="leaf" className="h-10 w-10" /></span><h2 className="font-serif text-3xl">{filtered ? 'Belum menemukan lahan itu.' : 'Cerita lahan Anda dimulai di sini.'}</h2><p className="mb-6 mt-3 text-sm text-[#65705f]">{filtered ? 'Coba kata kunci lain atau hapus filter pencarian.' : 'Mulai konsultasi pertama dan temukan potensi lahan Anda.'}</p><button className={formPrimaryAction} onClick={onStart}>{filtered ? 'Hapus Filter' : 'Mulai Konsultasi'}<Icon /></button></div>;
 }
