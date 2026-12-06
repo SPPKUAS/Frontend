@@ -20,8 +20,7 @@ export function Icon({ name = 'arrow', className = '' }: { name?: string; classN
     edit: <><path d="m14 5 5 5M4 20l5-1L21 7l-5-5L4 14v6Z" /></>,
     trash: <><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" /></>,
     down: <path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4" />,
-    shield: <><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z" /><path d="m8 12 3 3 5-6" /></>,
-  };
+    shield: <path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z" />,  };
   return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={cx('h-5 w-5 shrink-0', className)} aria-hidden="true">{paths[name] || paths.leaf}</svg>;
 }
 

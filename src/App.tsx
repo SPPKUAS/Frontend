@@ -142,13 +142,52 @@ export default function App() {
               <h1 className="font-display text-[clamp(2rem,min(3.6vw,6.4svh),4rem)] font-light uppercase leading-[0.95] tracking-[-0.04em] text-[#303030]">{page === 'register' ? 'Daftar' : 'Masuk'}</h1>
               <p className="mt-1 text-[clamp(14px,1.85svh,17px)] leading-5 text-[#303030]">{page === 'register' ? 'Buat akun untuk mengenal lahan lebih dekat.' : 'Masuk untuk melanjutkan cerita lahan Anda.'}</p>
             </header>
-            <form onSubmit={auth} className="mt-4 grid grid-cols-1 gap-y-[clamp(14px,3svh,32px)] md:grid-cols-2">
-              {page === 'register' && <Field label="Nama lengkap" form required><input name="name" required className={formControl} placeholder="Nama Anda" autoComplete="name" /></Field>}
-              <Field label="Alamat email" form required><input name="email" type="email" required className={formControl} placeholder="nama@email.com" autoComplete="email" /></Field>
-              <div className={page === 'register' ? 'md:col-span-2' : undefined}><Field label="Kata sandi" form required><input name="password" type="password" required className={formControl} onChange={e => setPassword(e.target.value)} placeholder="Masukkan kata sandi" autoComplete={page === 'register' ? 'new-password' : 'current-password'} /></Field></div>
-              {page === 'register' && <div className="grid grid-cols-2 gap-x-3 gap-y-1 md:col-span-2">{passwordRules.map(r => <p key={r.label} className={cx('flex min-h-5 items-center gap-1.5 text-[14px] leading-5', r.test(password) ? 'text-[#303030]' : 'text-[#4f4d49]')}><Icon name={r.test(password) ? 'check' : 'shield'} className="h-3.5 w-3.5 shrink-0" />{r.label}</p>)}</div>}
+            <form onSubmit={auth} className="mt-4 grid grid-cols-1 gap-x-4 gap-y-[clamp(14px,3svh,32px)] md:grid-cols-2">
+              {page === 'register' && (
+                <Field label="Nama lengkap" form required>
+                  <input name="name" required className={formControl} placeholder="Nama Anda" autoComplete="name" />
+                </Field>
+              )}
+              <Field label="Alamat email" form required>
+                <input name="email" type="email" required className={formControl} placeholder="nama@email.com" autoComplete="email" />
+              </Field>
+              <div className={page === 'register' ? 'md:col-span-2' : undefined}>
+                <Field label="Kata sandi" form required>
+                  <input
+                    name="password"
+                    type="password"
+                    required
+                    value={password}
+                    className={formControl}
+                    onChange={e => setPassword(e.target.value)}
+                    placeholder="Masukkan kata sandi"
+                    autoComplete={page === 'register' ? 'new-password' : 'current-password'}
+                  />
+                </Field>
+              </div>
+              {page === 'register' && (
+              <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 md:col-span-2" aria-live="polite">
+                {passwordRules.map(r => {
+                  const ok = r.test(password);
+                  return (
+                    <p
+                      key={r.label}
+                      className={cx(
+                        'flex min-h-5 items-center gap-1.5 text-[14px] leading-5 transition-colors',
+                        ok ? 'font-medium text-[#234e3c]' : 'text-[#6b6760]'
+                        )}
+                      >
+                        <Icon name={ok ? 'check' : 'shield'} className="h-3.5 w-3.5 shrink-0" />
+                        <span>{r.label}</span>
+                      </p>
+                    );
+                  })}
+                </div>
+              )}
               {authError && <p role="alert" className="text-sm leading-5 text-[#7a2a2a] md:col-span-2">{authError}</p>}
-              <button className={cx(formPrimaryAction, 'md:col-span-2')} type="submit">{page === 'register' ? 'Daftar' : 'Masuk'}</button>
+              <button className={cx(formPrimaryAction, 'md:col-span-2')} type="submit">
+                {page === 'register' ? 'Daftar' : 'Masuk'}
+              </button>
             </form>
             <p className="mt-2 text-center text-[15px] leading-5 text-[#303030]">{page === 'register' ? 'Sudah punya akun?' : 'Belum punya akun?'} <button className="min-h-11 font-semibold text-[#234e3c] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#234e3c]" onClick={() => go(page === 'register' ? 'login' : 'register')}>{page === 'register' ? 'Masuk' : 'Daftar sekarang'}</button></p>
             <button className={cx(formSecondaryAction, 'mt-2')} onClick={demo}>Jelajahi akun demo</button>
