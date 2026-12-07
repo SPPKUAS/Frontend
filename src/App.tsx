@@ -4,11 +4,13 @@ import Banner from './components/home/Banner';
 import Footer from './components/home/Footer';
 import HomePage from './components/home/HomePage';
 import { cx, Icon } from './lib/ui';
+import axios from 'axios';
 import api from './api/axios';
+import type { ConsultationHistoryItem, CreateConsultationPayload, DiagnosisResultData, LimitingFactor, RecommendedCrop } from './types/consultation';
 
 type Page = 'home' | 'register' | 'login' | 'dashboard' | 'form' | 'result' | 'history' | 'profile' | 'admin' | '401' | '404' | 'network';
-type Land = { id: string; name: string; location: string; area: string; distance: string; texture: string; water: string; depth: string; terrain: string; wind: string; amendments: string[]; conservation: string[]; lab: boolean; ph: string; salinity: string; unit: string; ktk: string; sodium: string; nitrogen: string; phosphorus: string; potassium: string; nutrientUnit: string; calcium: string; magnesium: string; date: string };
-type Account = { name: string; email: string; hash: string; admin: boolean };
+type Land = { id: string; name: string; location: string; area: string; distance: string; texture: string; water: string; depth: string; terrain: string; wind: string; amendments: string[]; conservation: string[]; lab: boolean; ph: string; salinity: string; unit: string; ktk: string; sodium: string; nitrogen: string; phosphorus: string; potassium: string; nutrientUnit: string; calcium: string; magnesium: string; date: string; fromBackend?: boolean; backendLevel?: number; backendCf?: number; backendSummary?: string; backendFactors?: { name: string; value: string; severity: string; note: string }[]; backendCrops?: RecommendedCrop[]; backendActions?: string[] };
+type Account = { id?: string; name: string; email: string; role?: string; admin: boolean };
 const levels = ['Tidak Sesuai', 'Kurang Sesuai', 'Marginal', 'Cukup Baik', 'Baik', 'Sangat Baik'];
 const colors = ['#8a3535', '#b65d2d', '#70766b', '#88a46e', '#4b7c50', '#234e3c'];
 const blank: Land = { id: '', name: '', location: '', area: '', distance: '', texture: 'Lempung berpasir', water: 'Tadah hujan', depth: '', terrain: 'Datar', wind: 'Sedang', amendments: [], conservation: [], lab: false, ph: '', salinity: '', unit: 'dS/m', ktk: '', sodium: '', nitrogen: '', phosphorus: '', potassium: '', nutrientUnit: 'ppm', calcium: '', magnesium: '', date: '' };
@@ -23,7 +25,127 @@ const formAction = 'inline-flex h-[clamp(52px,7.2svh,68px)] min-h-[52px] w-full 
 const formPrimaryAction = `${formAction} border border-transparent bg-[#234e3c] text-[#f8f8f1] hover:bg-[#173c2c] disabled:hover:bg-[#234e3c]`;
 function stored<T,>(key: string, fallback: T): T { try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; } }
 function save(key: string, value: unknown) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Session state remains available. */ } }
+const textureFromApi: Record<string, string> = { COARSE_SAND: 'Pasir kasar', SANDY_LOAM: 'Lempung berpasir', CLAY_PADDY: 'Liat-sawah' };
+const waterFromApi: Record<string, string> = { ACTIVE_IRRIGATION: 'Irigasi aktif', SHALLOW_WELL: 'Sumur dangkal', RAINFED: 'Tadah hujan' };
+const terrainFromApi: Record<string, string> = { LOW_BASIN: 'Cekungan rendah', FLAT: 'Datar', ELEVATED: 'Lebih tinggi' };
+const windFromApi: Record<string, string> = { LOW: 'Rendah', MODERATE: 'Sedang', HIGH: 'Tinggi' };
+const amendmentFromApi: Record<string, string> = { NONE: 'Tidak ada', ORGANIC_MANURE: 'Pupuk kandang/kompos', DOLOMITE_LIME: 'Kapur dolomit', CLAY_MUD: 'Lempung/lumpur' };
+const conservationFromApi: Record<string, string> = { NONE: 'Tidak ada', ORGANIC_MULCH: 'Mulsa organik', PLASTIC_MULCH: 'Mulsa plastik', IMPERVIOUS_LAYER: 'Lapisan kedap air', WINDBREAKER: 'Pemecah angin', RAISED_BEDS: 'Bedengan' };
+const textureToApi: Record<string, CreateConsultationPayload['physical_environment']['soil_texture']> = { 'Pasir kasar': 'COARSE_SAND', 'Lempung berpasir': 'SANDY_LOAM', 'Liat-sawah': 'CLAY_PADDY' };
+const waterToApi: Record<string, CreateConsultationPayload['physical_environment']['freshwater_source']> = { 'Irigasi aktif': 'ACTIVE_IRRIGATION', 'Sumur dangkal': 'SHALLOW_WELL', 'Tadah hujan': 'RAINFED' };
+const terrainToApi: Record<string, CreateConsultationPayload['physical_environment']['topography']> = { 'Cekungan rendah': 'LOW_BASIN', Datar: 'FLAT', 'Lebih tinggi': 'ELEVATED' };
+const windToApi: Record<string, CreateConsultationPayload['physical_environment']['wind_intensity']> = { Rendah: 'LOW', Sedang: 'MODERATE', Tinggi: 'HIGH' };
+const amendmentToApi: Record<string, CreateConsultationPayload['land_management']['soil_amendments'][number]> = { 'Tidak ada': 'NONE', 'Pupuk kandang/kompos': 'ORGANIC_MANURE', 'Kapur dolomit': 'DOLOMITE_LIME', 'Lempung/lumpur': 'CLAY_MUD' };
+const conservationToApi: Record<string, CreateConsultationPayload['land_management']['conservation_technologies'][number]> = { 'Tidak ada': 'NONE', 'Mulsa organik': 'ORGANIC_MULCH', 'Mulsa plastik': 'PLASTIC_MULCH', 'Lapisan kedap air': 'IMPERVIOUS_LAYER', 'Pemecah angin': 'WINDBREAKER', Bedengan: 'RAISED_BEDS' };
+function mapLandToPayload(l: Land): CreateConsultationPayload {
+  const amendments = (l.amendments.length ? l.amendments : ['Tidak ada']).map(a => amendmentToApi[a] ?? 'NONE');
+  const conservation = (l.conservation.length ? l.conservation : ['Tidak ada']).map(c => conservationToApi[c] ?? 'NONE');
+  return {
+    land_identity: {
+      land_name: l.name.trim(),
+      location: l.location.trim(),
+      area_hectares: Math.max(0.01, Number(l.area) || 0.01),
+    },
+    physical_environment: {
+      coastline_distance_meters: Math.max(0, Number(l.distance) || 0),
+      soil_texture: textureToApi[l.texture] ?? 'SANDY_LOAM',
+      freshwater_source: waterToApi[l.water] ?? 'RAINFED',
+      ...(l.water === 'Sumur dangkal' && l.depth !== '' ? { well_depth_meters: Math.max(0, Number(l.depth) || 0) } : {}),
+      topography: terrainToApi[l.terrain] ?? 'FLAT',
+      wind_intensity: windToApi[l.wind] ?? 'MODERATE',
+    },
+    land_management: {
+      soil_amendments: amendments,
+      conservation_technologies: conservation,
+    },
+    has_lab_data: Boolean(l.lab),
+    chemical_properties: l.lab ? {
+      ph_h2o: Number(l.ph) || 0,
+      salinity: {
+        value: Number(l.salinity) || 0,
+        unit: (l.unit === 'PPT' ? 'PPT' : 'DS_M'),
+      },
+      cation_exchange_capacity_me: Number(l.ktk) || 0,
+      sodium_na_me: Number(l.sodium) || 0,
+      macronutrients: {
+        nitrogen_n: { value: Number(l.nitrogen) || 0, unit: 'PERCENT' },
+        phosphorus_p: { value: Number(l.phosphorus) || 0, unit: 'PPM' },
+        potassium_k: { value: Number(l.potassium) || 0, unit: l.nutrientUnit === '%' ? 'PERCENT' : 'PPM' },
+        calcium_ca_percent: Number(l.calcium) || 0,
+        magnesium_mg_percent: Number(l.magnesium) || 0,
+      },
+    } : null,
+  };
+}
+function mapDiagnosisToLand(draft: Land, data: DiagnosisResultData): Land {
+  return {
+    ...draft,
+    id: data.consultation_id,
+    date: data.created_at,
+    fromBackend: true,
+    backendLevel: Math.max(1, Math.min(6, Number(data.suitability_result?.level_index) || 1)),
+    backendCf: Math.round(Number(data.suitability_result?.certainty_factor) || 0),
+    backendSummary: data.suitability_result?.summary,
+    backendFactors: (data.limiting_factors ?? []).map((f: LimitingFactor) => ({
+      name: f.parameter,
+      value: f.detected_value,
+      severity: f.severity,
+      note: f.impact,
+    })),
+    backendCrops: data.recommended_crops ?? [],
+    backendActions: data.remediation_actions ?? [],
+  };
+}
+function mapHistoryItemToLand(item: ConsultationHistoryItem): Land {
+  const chem = item.chemicalProperties;
+  return {
+    id: item.id,
+    name: item.landName,
+    location: item.location,
+    area: String(item.areaHectares ?? ''),
+    distance: String(item.coastlineDistanceMeters ?? ''),
+    texture: textureFromApi[item.soilTexture] ?? 'Lempung berpasir',
+    water: waterFromApi[item.freshwaterSource] ?? 'Tadah hujan',
+    depth: item.wellDepthMeters != null ? String(item.wellDepthMeters) : '',
+    terrain: terrainFromApi[item.topography] ?? 'Datar',
+    wind: windFromApi[item.windIntensity] ?? 'Sedang',
+    amendments: (item.soilAmendments ?? []).map(a => amendmentFromApi[a] ?? a),
+    conservation: (item.conservationTechnologies ?? []).map(c => conservationFromApi[c] ?? c),
+    lab: Boolean(item.hasLabData),
+    ph: chem ? String(chem.ph_h2o ?? '') : '',
+    salinity: chem?.salinity ? String(chem.salinity.value ?? '') : '',
+    unit: chem?.salinity?.unit === 'PPT' ? 'PPT' : 'dS/m',
+    ktk: chem ? String(chem.cation_exchange_capacity_me ?? '') : '',
+    sodium: chem ? String(chem.sodium_na_me ?? '') : '',
+    nitrogen: chem?.macronutrients?.nitrogen_n ? String(chem.macronutrients.nitrogen_n.value ?? '') : '',
+    phosphorus: chem?.macronutrients?.phosphorus_p ? String(chem.macronutrients.phosphorus_p.value ?? '') : '',
+    potassium: chem?.macronutrients?.potassium_k ? String(chem.macronutrients.potassium_k.value ?? '') : '',
+    nutrientUnit: chem?.macronutrients?.potassium_k?.unit === 'PERCENT' ? '%' : 'ppm',
+    calcium: chem?.macronutrients ? String(chem.macronutrients.calcium_ca_percent ?? '') : '',
+    magnesium: chem?.macronutrients ? String(chem.macronutrients.magnesium_mg_percent ?? '') : '',
+    date: item.createdAt,
+    fromBackend: true,
+    backendLevel: Math.max(1, Math.min(6, Number(item.suitabilityIndex) || 1)),
+    backendCf: Math.round(Number(item.certaintyFactor) || 0),
+    backendSummary: item.diagnosisSummary,
+    backendFactors: (item.limitingFactors ?? []).map((f: LimitingFactor) => ({
+      name: f.parameter,
+      value: f.detected_value,
+      severity: f.severity,
+      note: f.impact,
+    })),
+    backendCrops: item.recommendedCrops ?? [],
+    backendActions: item.remediationActions ?? [],
+  };
+}
 function diagnose(l: Land) {
+  if (l.fromBackend && l.backendLevel) {
+    return {
+      level: l.backendLevel,
+      cf: l.backendCf ?? 0,
+      factors: l.backendFactors ?? [],
+    };
+  }
   const score = Math.max(1, Math.min(6, 2 + (Number(l.distance) >= 300 ? 1 : 0) + (l.texture !== 'Pasir kasar' ? 1 : 0) + (l.water === 'Irigasi aktif' ? 1 : 0) + (l.conservation.filter(x => x !== 'Tidak ada').length >= 2 ? 1 : 0) - (l.lab && Number(l.salinity) > 4 ? 1 : 0)));
   return { level: score, cf: Math.min(96, 59 + score * 4 + (l.lab ? 9 : 0)), factors: [
     ...(Number(l.distance) < 500 ? [{ name: 'Paparan salinitas', value: `${l.distance} m dari pantai`, severity: 'HIGH', note: 'Intrusi air laut berpotensi menghambat penyerapan air.' }] : []),
@@ -48,7 +170,11 @@ export default function App() {
   const [page, setPage] = useState<Page>('home');
   const [mobile, setMobile] = useState(false);
   const [account, setAccount] = useState<Account | null>(() => stored('pesisir-session', null));
-  const [lands, setLands] = useState<Land[]>(() => stored('pesisir-lands', samples));
+  const [lands, setLands] = useState<Land[]>(() => {
+    const acc = stored<Account | null>('pesisir-session', null);
+    if (acc) return stored(`pesisir-data-${acc.email}`, acc.email === 'demo@pesisir.local' ? samples : []);
+    return stored('pesisir-lands', samples);
+  });
   const [draft, setDraft] = useState<Land>(blank);
   const [selected, setSelected] = useState<Land>(samples[0]);
   const [before, setBefore] = useState<Land | null>(null);
@@ -59,30 +185,139 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
   const [password, setPassword] = useState('');
   const [adminTab, setAdminTab] = useState('Aturan Pakar');
   const [rules, setRules] = useState([true, true, true, false]);
   const [checks, setChecks] = useState<string[]>([]);
-  const go = (p: Page) => { setPage(p); setMobile(false); setAuthError(''); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const fetchHistory = async (tokenOverride?: string) => {
+    const token = tokenOverride ?? localStorage.getItem('token');
+    if (!token) return;
+    try {
+      const res = await api.get<{ data?: ConsultationHistoryItem[] }>('/consultations/history', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const items = Array.isArray(res.data?.data) ? res.data.data : [];
+      setLands(items.map(mapHistoryItemToLand));
+    } catch {
+      /* Pertahankan state yang ada jika fetch gagal sementara. */
+    }
+  };
+  const go = (p: Page) => {
+    if (p !== page && (page === 'login' || page === 'register')) setPassword('');
+    setPage(p);
+    setMobile(false);
+    setAuthError('');
+    if ((p === 'history' || p === 'dashboard') && localStorage.getItem('token')) {
+      void fetchHistory();
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      if (account && account.email !== 'demo@pesisir.local') {
+        setAccount(null);
+        save('pesisir-session', null);
+      }
+      return;
+    }
+    api.get<{ id: string; name: string; email: string; role: string }>('/auth/getuser')
+      .then((res) => {
+        const synced: Account = {
+          id: res.data.id,
+          name: res.data.name,
+          email: res.data.email,
+          role: res.data.role,
+          admin: res.data.role === 'admin',
+        };
+        setAccount(synced);
+        save('pesisir-session', synced);
+        return fetchHistory(token);
+      })
+      .catch(() => {
+        localStorage.removeItem('token');
+        setAccount(null);
+        save('pesisir-session', null);
+      });
+  }, []);
   useEffect(() => { save('pesisir-lands', lands); }, [lands]);
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(''), 4500); return () => clearTimeout(t); } }, [toast]);
   const notify = (text: string) => setToast(text);
   const start = (land?: Land) => { if (!account) { go('register'); return; } setBefore(land || null); setDraft(land ? { ...land } : { ...blank }); setStep(0); go('form'); };
   const open = (land: Land) => { setSelected(land); setBefore(null); setChecks([]); go('result'); };
-  const demo = () => { const a = { name: 'Sahabat Pesisir', email: 'demo@pesisir.local', hash: '', admin: true }; setAccount(a); save('pesisir-session', a); go('dashboard'); };
+  const demo = () => { localStorage.removeItem('token'); const a: Account = { name: 'Sahabat Pesisir', email: 'demo@pesisir.local', admin: true }; setAccount(a); save('pesisir-session', a); setLands(stored('pesisir-data-demo@pesisir.local', samples)); go('dashboard'); };
+  const extractApiError = (err: unknown, fallback: string) => {
+    if (!axios.isAxiosError(err)) return fallback;
+    if (!err.response) {
+      return 'Tidak dapat terhubung ke server backend. Pastikan server NestJS berjalan di http://localhost:3000.';
+    }
+    const msg = (err.response.data as { message?: string | string[] } | undefined)?.message;
+    if (Array.isArray(msg)) return msg.join(', ');
+    if (typeof msg === 'string' && msg.trim()) return msg;
+    return fallback;
+  };
   const auth = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault(); const f = new FormData(e.currentTarget); const email = String(f.get('email')).toLowerCase().trim(); const name = String(f.get('name') || '').trim(); const pass = String(f.get('password'));
-    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pass)))).map(b => b.toString(16).padStart(2, '0')).join('');
-    const users = stored<Account[]>('pesisir-accounts', []);
+    e.preventDefault();
+    setAuthError('');
+    const f = new FormData(e.currentTarget);
+    const email = String(f.get('email') || '').trim().toLowerCase();
+    const name = String(f.get('name') || '').trim();
+    const pass = String(f.get('password') || '');
+
     if (page === 'register') {
-      if (users.some(u => u.email === email)) return setAuthError('Email sudah digunakan');
-      if (users.some(u => u.name.toLowerCase() === name.toLowerCase())) return setAuthError('Nama sudah digunakan');
       if (!passwordRules.every(r => r.test(pass))) return setAuthError('Lengkapi seluruh persyaratan kata sandi.');
-      save('pesisir-accounts', [...users, { name, email, hash, admin: users.length === 0 }]); go('login'); notify('Akun lokal berhasil dibuat. Silakan masuk.');
-    } else {
-      const user = users.find(u => u.email === email && u.hash === hash);
-      if (!user) return setAuthError('Invalid credentials');
-      setAccount(user); save('pesisir-session', user); setLands(stored(`pesisir-data-${email}`, [])); go('dashboard');
+      setAuthBusy(true);
+      try {
+        await api.post('/auth/register', { name, email, password: pass });
+        setPassword('');
+        go('login');
+        notify('Akun berhasil dibuat. Silakan masuk.');
+      } catch (err) {
+        setAuthError(extractApiError(err, 'Pendaftaran gagal. Silakan coba lagi.'));
+      } finally {
+        setAuthBusy(false);
+      }
+      return;
+    }
+
+    setAuthBusy(true);
+    try {
+      const loginRes = await api.post<{ access_token?: string; accessToken?: string }>('/auth/login', {
+        email,
+        password: pass,
+      });
+      const token = loginRes.data?.access_token ?? loginRes.data?.accessToken;
+      if (!token) {
+        setAuthError('Token autentikasi tidak ditemukan pada respons server.');
+        return;
+      }
+
+      localStorage.setItem('token', token);
+
+      const profileRes = await api.get<{ id: string; name: string; email: string; role: string }>('/auth/getuser', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      const user: Account = {
+        id: profileRes.data.id,
+        name: profileRes.data.name,
+        email: profileRes.data.email,
+        role: profileRes.data.role,
+        admin: profileRes.data.role === 'admin',
+      };
+
+      setAccount(user);
+      save('pesisir-session', user);
+      await fetchHistory(token);
+      setPassword('');
+      go('dashboard');
+      notify(`Selamat datang kembali, ${user.name}.`);
+    } catch (err) {
+      localStorage.removeItem('token');
+      setAuthError(extractApiError(err, 'Email atau kata sandi salah.'));
+    } finally {
+      setAuthBusy(false);
     }
   };
   useEffect(() => { if (account) save(`pesisir-data-${account.email}`, lands); }, [lands, account]);
@@ -106,7 +341,56 @@ export default function App() {
     const changed = !!before && draft[key] !== before[key];
     return <Field label={label} help={help} required={required} form changed={changed}><input className={cx(formControl, changed && formChangedControl)} type={type} value={String(draft[key])} onChange={e => change(key, e.target.value)} required={required} min={type === 'number' ? 0 : undefined} max={max} step={type === 'number' ? 'any' : undefined} placeholder={type === 'number' ? '0' : `Masukkan ${label.toLowerCase()}`} /></Field>;
   };
-  const submitStep = (e: React.FormEvent) => { e.preventDefault(); if (step < 4) { setStep(s => s + 1); window.scrollTo({ top: 120, behavior: 'smooth' }); return; } setBusy(true); setTimeout(() => { const l = { ...draft, id: draft.id || crypto.randomUUID(), date: new Date().toISOString().slice(0, 10) }; setLands(items => [l, ...items.filter(i => i.id !== l.id)]); setSelected(l); setBusy(false); setChecks([]); go('result'); notify('Diagnosa tersimpan di browser ini.'); }, 1700); };
+  const submitStep = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (step < 4) {
+      setStep(s => s + 1);
+      window.scrollTo({ top: 120, behavior: 'smooth' });
+      return;
+    }
+
+    const token = localStorage.getItem('token');
+    if (token && account?.email !== 'demo@pesisir.local') {
+      setBusy(true);
+      try {
+        const payload = mapLandToPayload(draft);
+        const res = before && before.fromBackend && draft.id
+          ? await api.patch<{ data: DiagnosisResultData }>(`/consultations/${draft.id}`, payload)
+          : await api.post<{ data: DiagnosisResultData }>('/consultations/diagnose', payload);
+
+        const diagnosed = mapDiagnosisToLand(draft, res.data.data);
+        setLands(items => [diagnosed, ...items.filter(i => i.id !== diagnosed.id)]);
+        setSelected(diagnosed);
+        setChecks([]);
+        await fetchHistory(token);
+        go('result');
+        notify('Diagnosa berhasil disimpan ke server.');
+      } catch (err) {
+        if (axios.isAxiosError(err) && err.response?.status === 401) {
+          localStorage.removeItem('token');
+          setAccount(null);
+          save('pesisir-session', null);
+          go('401');
+        } else {
+          notify(extractApiError(err, 'Gagal menyimpan konsultasi ke server.'));
+        }
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    setBusy(true);
+    setTimeout(() => {
+      const l = { ...draft, id: draft.id || crypto.randomUUID(), date: new Date().toISOString().slice(0, 10) };
+      setLands(items => [l, ...items.filter(i => i.id !== l.id)]);
+      setSelected(l);
+      setBusy(false);
+      setChecks([]);
+      go('result');
+      notify('Diagnosa tersimpan di browser ini.');
+    }, 1700);
+  };
   const result = diagnose(selected);
   const filtered = lands.filter(l => `${l.name} ${l.location}`.toLowerCase().includes(query.toLowerCase()) && (!filter || String(diagnose(l).level) === filter));
   const latest = lands[0] && diagnose(lands[0]);
@@ -185,13 +469,13 @@ export default function App() {
                 </div>
               )}
               {authError && <p role="alert" className="text-sm leading-5 text-[#7a2a2a] md:col-span-2">{authError}</p>}
-              <button className={cx(formPrimaryAction, 'md:col-span-2')} type="submit">
-                {page === 'register' ? 'Daftar' : 'Masuk'}
+              <button className={cx(formPrimaryAction, 'md:col-span-2')} type="submit" disabled={authBusy}>
+                {authBusy ? 'Memproses...' : page === 'register' ? 'Daftar' : 'Masuk'}
               </button>
             </form>
-            <p className="mt-2 text-center text-[15px] leading-5 text-[#303030]">{page === 'register' ? 'Sudah punya akun?' : 'Belum punya akun?'} <button className="min-h-11 font-semibold text-[#234e3c] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#234e3c]" onClick={() => go(page === 'register' ? 'login' : 'register')}>{page === 'register' ? 'Masuk' : 'Daftar sekarang'}</button></p>
-            <button className={cx(formSecondaryAction, 'mt-2')} onClick={demo}>Jelajahi akun demo</button>
-            <p className="mt-2 text-center text-xs leading-4 text-[#4f4d49]">Simulasi akun lokal, bukan autentikasi server. Gunakan kata sandi khusus demo. Akun pertama mendapat peran admin.</p>
+            <p className="mt-2 text-center text-[15px] leading-5 text-[#303030]">{page === 'register' ? 'Sudah punya akun?' : 'Belum punya akun?'} <button type="button" className="min-h-11 font-semibold text-[#234e3c] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#234e3c]" onClick={() => go(page === 'register' ? 'login' : 'register')}>{page === 'register' ? 'Masuk' : 'Daftar sekarang'}</button></p>
+            <button type="button" className={cx(formSecondaryAction, 'mt-2')} onClick={demo}>Jelajahi akun demo</button>
+            <p className="mt-2 text-center text-xs leading-4 text-[#4f4d49]">Autentikasi terhubung ke server backend. Gunakan akun demo di atas untuk pratinjau lokal.</p>
           </div>
         </div>
       </section>}
@@ -262,7 +546,7 @@ export default function App() {
           <div className="min-w-0">
             <p className="text-[15px] text-[#4f4d49]">Tingkat kesesuaian lahan</p>
             <h2 className="mt-3 break-words font-display text-[clamp(2.75rem,min(7vw,12svh),7.5rem)] font-light uppercase leading-[0.9] tracking-[-0.04em] text-[#303030]">{levels[result.level - 1]}</h2>
-            <p className="mt-5 max-w-xl text-[clamp(15px,1.9svh,18px)] leading-7 text-[#303030]">Lahan Anda memiliki potensi untuk dikembangkan. Pengelolaan air dan perlindungan tanah dapat membantu tanaman tumbuh lebih optimal.</p>
+            <p className="mt-5 max-w-xl text-[clamp(15px,1.9svh,18px)] leading-7 text-[#303030]">{selected.backendSummary || 'Lahan Anda memiliki potensi untuk dikembangkan. Pengelolaan air dan perlindungan tanah dapat membantu tanaman tumbuh lebih optimal.'}</p>
             <ol className="mt-8 flex max-w-md gap-1.5" aria-label={`Tingkat ${result.level} dari 6`}>{levels.map((l, i) => <li key={l} className="flex-1"><div className={cx('h-2', i + 1 === result.level && 'outline outline-2 outline-offset-2 outline-[#303030]')} style={{ background: colors[i] }} /><span className={cx('mt-3 block text-center text-[13px]', i + 1 === result.level ? 'font-semibold text-[#303030]' : 'text-[#4f4d49]')}>{i + 1}</span></li>)}</ol>
           </div>
           <div className="text-center">
@@ -279,13 +563,13 @@ export default function App() {
 
         <section className="mt-[clamp(36px,7svh,84px)]">
           <h2 className={sectionTitle}>Rekomendasi tanaman</h2>
-          <p className="mt-3 text-[15px] text-[#4f4d49]">Pilihan ilustratif untuk didiskusikan dengan penyuluh pertanian.</p>
-          <ul className="mt-6 border-t border-[#c1bbaf]">{cropNames.map((name, i) => { const score = Math.max(40, Math.min(95, result.level * 11 + 38 - i * 4)); return <li key={name} className="grid grid-cols-1 gap-2 border-b border-[#c1bbaf] py-5 md:grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.6fr)_11rem] md:items-center md:gap-6"><span className="hidden font-display text-2xl font-light text-[#4f4d49] md:block" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span><h3 className="font-display text-[clamp(1.5rem,2.2vw,2.25rem)] font-light leading-none tracking-[-0.02em] text-[#303030]">{name}</h3><p className="text-[15px] leading-6 text-[#303030]">{['Pilih varietas toleran salin dan jaga air tawar.', 'Pastikan drainase baik dan gunakan tiang penyangga.', 'Gunakan bedengan dan mulsa untuk menjaga kelembapan.', 'Tambahkan bahan organik secara bertahap.', 'Pastikan kecukupan air pada fase pembungaan.', 'Pantau salinitas dan suplai hara secara berkala.', 'Tanam sebagai pemecah angin di tepi lahan.'][i]}</p><div><div className="flex justify-between text-[13px] text-[#4f4d49]"><span>Indeks potensi demo</span><span>{score}%</span></div><div className="mt-2 h-[2px] bg-[#c1bbaf]"><div className="h-full bg-[#234e3c]" style={{ width: `${score}%` }} /></div></div></li>; })}</ul>
+          <p className="mt-3 text-[15px] text-[#4f4d49]">{selected.fromBackend ? 'Berdasarkan kecocokan parameter lahan dengan aturan pakar.' : 'Pilihan ilustratif untuk didiskusikan dengan penyuluh pertanian.'}</p>
+          <ul className="mt-6 border-t border-[#c1bbaf]">{selected.backendCrops?.length ? selected.backendCrops.map((c, i) => <li key={c.crop_name} className="grid grid-cols-1 gap-2 border-b border-[#c1bbaf] py-5 md:grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.6fr)_11rem] md:items-center md:gap-6"><span className="hidden font-display text-2xl font-light text-[#4f4d49] md:block" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span><h3 className="font-display text-[clamp(1.5rem,2.2vw,2.25rem)] font-light leading-none tracking-[-0.02em] text-[#303030]">{c.crop_name}</h3><p className="text-[15px] leading-6 text-[#303030]">{c.cultivation_notes}</p><div><div className="flex justify-between text-[13px] text-[#4f4d49]"><span>Indeks potensi</span><span>{Math.round(c.suitability_score)}%</span></div><div className="mt-2 h-[2px] bg-[#c1bbaf]"><div className="h-full bg-[#234e3c]" style={{ width: `${Math.min(100, Math.max(0, Math.round(c.suitability_score)))}%` }} /></div></div></li>) : cropNames.map((name, i) => { const score = Math.max(40, Math.min(95, result.level * 11 + 38 - i * 4)); return <li key={name} className="grid grid-cols-1 gap-2 border-b border-[#c1bbaf] py-5 md:grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.6fr)_11rem] md:items-center md:gap-6"><span className="hidden font-display text-2xl font-light text-[#4f4d49] md:block" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span><h3 className="font-display text-[clamp(1.5rem,2.2vw,2.25rem)] font-light leading-none tracking-[-0.02em] text-[#303030]">{name}</h3><p className="text-[15px] leading-6 text-[#303030]">{['Pilih varietas toleran salin dan jaga air tawar.', 'Pastikan drainase baik dan gunakan tiang penyangga.', 'Gunakan bedengan dan mulsa untuk menjaga kelembapan.', 'Tambahkan bahan organik secara bertahap.', 'Pastikan kecukupan air pada fase pembungaan.', 'Pantau salinitas dan suplai hara secara berkala.', 'Tanam sebagai pemecah angin di tepi lahan.'][i]}</p><div><div className="flex justify-between text-[13px] text-[#4f4d49]"><span>Indeks potensi demo</span><span>{score}%</span></div><div className="mt-2 h-[2px] bg-[#c1bbaf]"><div className="h-full bg-[#234e3c]" style={{ width: `${score}%` }} /></div></div></li>; })}</ul>
         </section>
 
         <section className="mt-[clamp(36px,7svh,84px)]">
           <h2 className={sectionTitle}>Tindakan perbaikan</h2>
-          <ul className="mt-6 border-t border-[#c1bbaf]">{['Tambahkan pupuk kandang atau kompos matang.', 'Bangun pemecah angin di sisi yang terpapar.', 'Gunakan mulsa untuk mempertahankan kelembapan.', 'Lakukan uji tanah dan air secara berkala.'].map(t => <li key={t} className="border-b border-[#c1bbaf]"><label className="flex min-h-14 cursor-pointer items-center gap-4 text-[15px] text-[#303030]"><input type="checkbox" className="h-5 w-5 accent-[#234e3c]" checked={checks.includes(t)} onChange={() => setChecks(c => c.includes(t) ? c.filter(x => x !== t) : [...c, t])} /><span className={checks.includes(t) ? 'line-through' : ''}>{t}</span></label></li>)}</ul>
+          <ul className="mt-6 border-t border-[#c1bbaf]">{(selected.backendActions?.length ? selected.backendActions : ['Tambahkan pupuk kandang atau kompos matang.', 'Bangun pemecah angin di sisi yang terpapar.', 'Gunakan mulsa untuk mempertahankan kelembapan.', 'Lakukan uji tanah dan air secara berkala.']).map(t => <li key={t} className="border-b border-[#c1bbaf]"><label className="flex min-h-14 cursor-pointer items-center gap-4 text-[15px] text-[#303030]"><input type="checkbox" className="h-5 w-5 accent-[#234e3c]" checked={checks.includes(t)} onChange={() => setChecks(c => c.includes(t) ? c.filter(x => x !== t) : [...c, t])} /><span className={checks.includes(t) ? 'line-through' : ''}>{t}</span></label></li>)}</ul>
         </section>
 
         <div className="mt-[clamp(28px,5svh,56px)] flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center">
@@ -298,7 +582,7 @@ export default function App() {
       </div>}
       {page === 'history' && <div className={pageShell}>
         <header className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0"><h1 className={pageTitle}>Riwayat<br />konsultasi</h1><p className="mt-5 text-[clamp(15px,1.9svh,18px)] text-[#303030]">{lands.length} konsultasi tersimpan di browser ini.</p></div>
+          <div className="min-w-0"><h1 className={pageTitle}>Riwayat<br />konsultasi</h1><p className="mt-5 text-[clamp(15px,1.9svh,18px)] text-[#303030]">{lands.length} konsultasi tersimpan{account?.email === 'demo@pesisir.local' ? ' di browser ini' : ''}.</p></div>
           <button className={cx(formPrimaryAction, 'lg:w-auto lg:min-w-64')} onClick={() => start()}>Konsultasi Baru</button>
         </header>
         <div className="mb-6 mt-[clamp(28px,6svh,64px)] flex flex-col gap-4 md:flex-row">
@@ -312,9 +596,9 @@ export default function App() {
         <section className="mt-[clamp(28px,6svh,64px)] max-w-3xl border-y border-[#c1bbaf] py-8">
           <h2 className={sectionTitle}>{account?.name}</h2>
           <p className="mt-3 text-[17px] text-[#303030]">{account?.email}</p>
-          <p className="mt-2 text-[15px] text-[#4f4d49]">{account?.admin ? 'Admin · Akun pertama / demo' : 'Pengguna'}</p>
-          <p className="mt-7 text-[15px] leading-7 text-[#303030]">Data tersimpan lokal pada browser ini dan tidak tersinkron antarperangkat. Akun demo memuat contoh konsultasi.</p>
-          <button className={cx(formSecondaryAction, 'mt-8 md:w-auto md:min-w-64')} onClick={() => { setAccount(null); save('pesisir-session', null); go('home'); }}>Keluar dari akun</button>
+          <p className="mt-2 text-[15px] text-[#4f4d49]">{account?.email === 'demo@pesisir.local' ? 'Admin · Akun demo lokal' : account?.admin ? 'Admin' : 'Pengguna'}</p>
+          <p className="mt-7 text-[15px] leading-7 text-[#303030]">Data konsultasi sementara tersimpan di browser ini. Anda terhubung dengan akun server {account?.email === 'demo@pesisir.local' ? '(mode demo lokal)' : 'melalui JWT'}.</p>
+          <button className={cx(formSecondaryAction, 'mt-8 md:w-auto md:min-w-64')} onClick={() => { localStorage.removeItem('token'); setAccount(null); save('pesisir-session', null); setLands(samples); go('home'); }}>Keluar dari akun</button>
         </section>
         <details className="mt-8 max-w-3xl text-[15px]"><summary className="min-h-11 cursor-pointer py-2 text-[#234e3c] underline underline-offset-4">Pratinjau status sistem</summary><div className="mt-3 flex flex-wrap gap-3">{(['401', '404', 'network'] as Page[]).map(p => <button key={p} className={cx(formSecondaryAction, 'w-auto px-5')} onClick={() => go(p)}>{p === 'network' ? 'Gangguan jaringan' : p}</button>)}<button className={cx(formSecondaryAction, 'w-auto px-5')} onClick={() => { setQuery('lahan tidak ditemukan'); go('history'); }}>Riwayat kosong</button></div></details>
       </div>}     
@@ -327,7 +611,22 @@ export default function App() {
       </div>}      
       {(['401', '404', 'network'] as Page[]).includes(page) && <div className={cx(pageShell, 'text-center')}><div className="mx-auto max-w-2xl py-[clamp(24px,8svh,96px)]"><p className="mb-4 text-[15px] text-[#4f4d49]">{page === 'network' ? 'Koneksi sedang beristirahat' : `Status ${page}`}</p><h1 className={pageTitleSm}>{page === '401' ? 'Sesi Anda telah berakhir.' : page === '404' ? 'Konsultasi tidak ditemukan.' : 'Belum dapat terhubung.'}</h1><p className="mx-auto mb-8 mt-6 max-w-md text-[15px] leading-7 text-[#303030]">{page === '401' ? 'Silakan masuk kembali untuk melanjutkan perjalanan lahan Anda.' : page === '404' ? 'Data mungkin sudah dihapus atau tidak tersedia di browser ini.' : 'Periksa koneksi internet Anda, lalu coba lagi. Data lokal Anda tetap tersedia.'}</p><button className={cx(formPrimaryAction, 'md:w-auto md:min-w-64')} onClick={() => go(page === '401' ? 'login' : 'history')}>{page === '401' ? 'Masuk Kembali' : page === 'network' ? 'Coba Lagi' : 'Kembali ke Riwayat'}</button><p className="mt-6 text-[13px] text-[#4f4d49]">Pratinjau status sistem</p></div></div>}    </main>}
     <Footer isHome={page === 'home'} notify={notify} />
-    {deleting && <Modal name={deleting.name} close={() => setDeleting(null)} confirm={() => { setLands(l => l.filter(i => i.id !== deleting.id)); setDeleting(null); go('history'); notify('Konsultasi berhasil dihapus.'); }} />}
+    {deleting && <Modal name={deleting.name} close={() => setDeleting(null)} confirm={async () => {
+      const target = deleting;
+      if (target.fromBackend && localStorage.getItem('token')) {
+        try {
+          await api.delete(`/consultations/${target.id}`);
+        } catch (err) {
+          notify(extractApiError(err, 'Gagal menghapus konsultasi di server.'));
+          setDeleting(null);
+          return;
+        }
+      }
+      setLands(l => l.filter(i => i.id !== target.id));
+      setDeleting(null);
+      go('history');
+      notify('Konsultasi berhasil dihapus.');
+    }} />}
     {busy && <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#dfd7c9] p-6 text-center" role="status" aria-live="polite"><div><h2 className="font-display text-[clamp(1.75rem,3.4vw,3.5rem)] font-light uppercase leading-none tracking-[-0.03em] text-[#303030]">Sistem pakar sedang menganalisis...</h2><p className="mt-4 text-[15px] text-[#4f4d49]">Membaca kondisi lahan dan merangkai rekomendasi Anda.</p><div className="mx-auto mt-8 h-[2px] w-48 overflow-hidden bg-[#c1bbaf]"><div className="h-full w-1/3 bg-[#234e3c] motion-safe:animate-pulse" /></div></div></div>}    
     {toast && <div role="status" className="fixed bottom-6 left-5 right-5 z-[60] mx-auto flex max-w-lg items-center gap-3 bg-[#234e3c] px-5 py-4 text-[15px] leading-6 text-[#f8f8f1]"><Icon name="check" /><span className="flex-1">{toast}</span><button className="flex h-11 w-11 shrink-0 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f8f8f1]" aria-label="Tutup notifikasi" onClick={() => setToast('')}><Icon name="close" /></button></div>}  </div>;
 }
