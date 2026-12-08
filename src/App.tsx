@@ -157,6 +157,10 @@ function diagnose(l: Land) {
 function Badge({ level }: { level: number }) { return <span className="inline-flex items-center gap-2 rounded-[2px] border border-[#c1bbaf] bg-[#c5beb2] px-3 py-1.5 text-[15px] font-medium leading-5 text-[#303030]"><span className="h-2.5 w-2.5" style={{ background: colors[level - 1] }} aria-hidden="true" />{levels[level - 1]}</span>; }function Field({ label, children, help, changed = false, required = false, form = false }: { label: string; children: React.ReactElement; help?: string; changed?: boolean; required?: boolean; form?: boolean }) {
   return <label className={cx('block', form ? 'min-w-0 text-[#303030]' : 'space-y-2 rounded-xl text-sm font-medium text-[#344637]', !form && changed && 'bg-[#eff4e7] p-3 ring-1 ring-[#94ad75]')}><span className={form ? 'mb-2 block text-[clamp(14px,1.8svh,17px)] font-normal leading-5 text-[#303030] lg:h-5 lg:truncate lg:whitespace-nowrap' : undefined}>{label}{required && <span className="ml-1" aria-hidden="true">*</span>}{!form && changed && <span className="ml-2 text-xs text-[#4a6f3b]">Diubah</span>}</span>{children  }{help && <span className={form ? 'mt-1 block text-xs font-normal leading-4 text-[#4f4d49]' : 'block text-xs font-normal leading-5 text-[#65705f]'}>{help}</span>}</label>;
 }
+function DashboardBadge({ level }: { level: number }) {
+  const color = level >= 5 ? '#234e3c' : level >= 3 ? '#6b5a1f' : '#b65d2d';
+  return <span className="inline-flex items-center gap-2 rounded-full border border-[#c1bbaf] bg-transparent px-2.5 py-1 text-[13px] font-medium leading-4 text-[#303030]"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />{levels[level - 1]}</span>;
+}
 function Modal({ close, confirm, name }: { close: () => void; confirm: () => void; name: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -481,29 +485,37 @@ export default function App() {
         </div>
       </section>}
 
-           {page === 'dashboard' && <div className={pageShell}><div className="max-w-[1100px]">
-        <header>
-          <h1 className="font-display text-[clamp(2.25rem,min(4.6vw,8.5svh),4.5rem)] font-light uppercase leading-[1.05] tracking-[-0.02em] text-[#303030]">Halo, {account?.name.split(' ')[0]}</h1>
-          <p className="mt-3 text-[clamp(17px,2.2svh,20px)] leading-7 text-[#303030]">Mau memeriksa lahan hari ini? Kami bantu menilai tanaman yang cocok.</p>
-        </header>
-
-        <section aria-labelledby="periksa-baru" className="mt-8 border-y border-[#c1bbaf] py-8">
-          <h2 id="periksa-baru" className="text-[clamp(20px,2.6svh,26px)] font-medium text-[#303030]">Periksa lahan baru</h2>
-          <p className="mt-2 max-w-xl text-[18px] leading-7 text-[#303030]">Isi data lahan Anda dalam 5 langkah singkat. Anda bisa kembali ke langkah sebelumnya kapan saja.</p>
-          <button className={cx(formPrimaryAction, 'mt-6 md:w-auto md:min-w-80')} onClick={() => start()}>Mulai Periksa Lahan</button>
+      {page === 'dashboard' && <div className="mx-auto w-full max-w-6xl px-3 py-10 lg:px-[1.2vw]">
+        <section aria-label="Ringkasan dasbor" className="grid gap-8 py-10 lg:grid-cols-2 lg:items-center">
+          <header>
+            <h1 className="font-serif text-4xl font-normal leading-tight text-[#303030] md:text-5xl">Halo, {account?.name.split(' ')[0]}</h1>
+            <p className="mt-3 max-w-xl text-[17px] leading-7 text-[#303030]">Mau memeriksa lahan hari ini? Kami bantu menilai tanaman yang cocok.</p>
+          </header>
+          <section aria-labelledby="periksa-baru" className="border border-[#c1bbaf] p-6 md:p-8">
+            <h2 id="periksa-baru" className="font-serif text-2xl font-normal leading-tight text-[#303030]">Periksa lahan baru</h2>
+            <p className="mt-3 max-w-xl text-[15px] leading-6 text-[#303030]">Isi data lahan Anda dalam 5 langkah singkat. Anda bisa kembali ke langkah sebelumnya kapan saja.</p>
+            <button className={cx(formPrimaryAction, 'mt-5 md:w-auto md:min-w-64')} onClick={() => start()}>Mulai Konsultasi</button>
+          </section>
         </section>
 
-        <section aria-labelledby="hasil-terakhir" className="mt-10">
+        <section aria-labelledby="hasil-terakhir" className="py-10">
           <div className="flex items-end justify-between gap-4">
-            <h2 id="hasil-terakhir" className="text-[clamp(20px,2.6svh,26px)] font-medium text-[#303030]">Hasil pemeriksaan terakhir</h2>
+            <h2 id="hasil-terakhir" className="font-serif text-2xl font-normal leading-tight text-[#303030] md:text-3xl">Hasil pemeriksaan terakhir</h2>
             {lands.length > 0 && <button className={textAction} onClick={() => go('history')}>Lihat semua<Icon /></button>}
           </div>
-          {lands.length ? <ul className="mt-5 border-t border-[#c1bbaf]">{lands.slice(0, 3).map(l => <li key={l.id} className="flex flex-col gap-4 border-b border-[#c1bbaf] py-6 md:flex-row md:items-center md:justify-between">
-            <div className="min-w-0"><h3 className="truncate text-[clamp(19px,2.4svh,24px)] text-[#303030]">{l.name}</h3><p className="mt-1 text-[17px] text-[#4f4d49]">{l.location} · {l.area} ha</p></div>
-            <div className="flex flex-wrap items-center gap-4"><Badge level={diagnose(l).level} /><button className={cx(formSecondaryAction, 'md:w-auto md:min-w-40')} onClick={() => open(l)}>Lihat hasil</button></div>
-          </li>)}</ul> : <div className="mt-5"><Empty onStart={() => start()} /></div>}
+          {lands.length ? <ul className="mt-4 divide-y divide-[#c1bbaf]">{lands.slice(0, 3).map(l => {
+            const name = l.name.toLocaleLowerCase('id-ID').replace(/(^|\s)\S/g, part => part.toLocaleUpperCase('id-ID'));
+            const area = Number(l.area);
+            const areaLabel = Number.isFinite(area) ? area.toLocaleString('id-ID', { maximumFractionDigits: 2 }) : l.area;
+            return <li key={l.id} className="transition-colors duration-150 hover:bg-[#c5beb2]/40 focus-within:bg-[#c5beb2]/40 focus-within:ring-2 focus-within:ring-inset focus-within:ring-[#234e3c] motion-reduce:transition-none">
+              <button type="button" aria-label={`Lihat hasil ${name}`} className="group grid w-full grid-cols-1 gap-3 py-5 text-left focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#234e3c] sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center" onClick={() => open(l)}>
+                <span className="min-w-0"><span className="block truncate font-serif text-lg leading-6 text-[#303030]">{name}</span><span className="mt-1 block text-sm leading-5 text-[#4f4d49]">{l.location} · {areaLabel} ha</span></span>
+                <span className="flex flex-wrap items-center gap-3 sm:justify-end"><DashboardBadge level={diagnose(l).level} /><span className="inline-flex min-h-11 items-center gap-2 text-[15px] text-[#234e3c] underline-offset-4 group-hover:underline">Lihat hasil<Icon className="h-4 w-4" /></span></span>
+              </button>
+            </li>;
+          })}</ul> : <div className="mt-4"><Empty onStart={() => start()} /></div>}
         </section>
-      </div></div>}
+      </div>}
       {page === 'form' && <section className="mx-auto w-full max-w-[1180px] px-5 py-8 md:px-8 lg:py-12">
         <button className="mb-6 flex min-h-11 items-center gap-2 text-[15px] text-[#303030] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#234e3c]" onClick={() => go('dashboard')}><span aria-hidden="true">←</span>Kembali ke dasbor</button>
         <header>
